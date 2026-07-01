@@ -1,0 +1,872 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2026 마케팅팀 실적 대시보드</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Apple SD Gothic Neo','Noto Sans KR',sans-serif;background:#eef0f5;color:#1a2340;min-height:100vh;padding:20px 24px}
+
+/* ── 헤더 ── */
+.hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:10px}
+.hdr h1{font-size:20px;font-weight:700;color:#0d1f3c;letter-spacing:-.4px}
+.hdr p{font-size:12px;color:#7a88aa;margin-top:2px}
+.badge{background:#002941;color:#fff;font-size:11px;font-weight:600;padding:4px 14px;border-radius:20px}
+
+/* ── KPI 카드 ── */
+.kpi-row{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:18px}
+.kpi{background:#fff;border-radius:14px;padding:18px 20px;cursor:pointer;
+  transition:transform .17s,box-shadow .17s;position:relative;overflow:hidden;
+  border:2.5px solid transparent}
+.kpi:hover{transform:translateY(-3px);box-shadow:0 8px 24px rgba(0,0,0,.11)}
+.kpi.active{border-color:var(--ac);box-shadow:0 0 0 4px var(--gl)}
+.kpi .top-bar{position:absolute;top:0;left:0;right:0;height:3px}
+.kpi .ico{width:36px;height:36px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:18px;margin-bottom:10px}
+.kpi .lbl{font-size:10px;color:#9aa5be;font-weight:700;letter-spacing:.8px;margin-bottom:3px;text-transform:uppercase}
+.kpi .val{font-size:26px;font-weight:700;color:#0d1f3c;line-height:1}
+.kpi .val span{font-size:13px;color:#9aa5be;font-weight:400;margin-left:2px}
+.kpi .sub{font-size:11px;color:#9aa5be;margin-top:4px}
+.kpi .pb{background:#eef0f5;border-radius:5px;height:6px;margin-top:10px;overflow:hidden}
+.kpi .pf{height:100%;border-radius:5px;transition:width .8s cubic-bezier(.4,0,.2,1)}
+.kpi .rate-row{display:flex;justify-content:space-between;font-size:11px;color:#9aa5be;margin-top:6px}
+.kpi .hint{font-size:10px;color:#c0c8da;margin-top:8px;text-align:center}
+
+/* ── 차트 영역 (상단 3개 나란히) ── */
+.chart-row{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:18px}
+.chart-card{background:#fff;border-radius:14px;padding:16px 18px;box-shadow:0 1px 4px rgba(0,0,0,.06);position:relative}
+.chart-card .cc-title{font-size:12px;font-weight:700;color:#4a5470;margin-bottom:4px;display:flex;align-items:center;gap:6px}
+.chart-card .cc-sub{font-size:10px;color:#b0b9ce;margin-bottom:12px}
+.chart-card .ch{position:relative;width:100%;height:160px}
+.chart-card .legend{display:flex;gap:14px;margin-top:8px;flex-wrap:wrap}
+.chart-card .leg-item{display:flex;align-items:center;gap:5px;font-size:10px;color:#7a88aa}
+.chart-card .leg-dot{width:10px;height:3px;border-radius:2px}
+.chart-card .leg-dash{width:10px;height:2px;background:repeating-linear-gradient(90deg,var(--c) 0,var(--c) 4px,transparent 4px,transparent 7px);border-radius:0}
+
+/* ── 컨텐츠 패널 ── */
+.cpanel{background:#fff;border-radius:14px;padding:20px 22px;box-shadow:0 1px 5px rgba(0,0,0,.06)}
+.ptop{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:8px}
+.ptitle{font-size:14px;font-weight:700;color:#0d1f3c;display:flex;align-items:center;gap:7px}
+.ptitle .dot{width:7px;height:7px;border-radius:50%}
+.pstats{display:flex;gap:20px;flex-wrap:wrap}
+.pstat{text-align:center}
+.pstat .ps-l{font-size:10px;color:#9aa5be;font-weight:600}
+.pstat .ps-v{font-size:16px;font-weight:700;color:#0d1f3c}
+.pstat .ps-s{font-size:10px;color:#9aa5be}
+
+/* ── 테이블 ── */
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:12px}
+thead th{font-size:10px;font-weight:700;color:#9aa5be;letter-spacing:.5px;padding:5px 8px 7px;border-bottom:1.5px solid #eef0f5;white-space:nowrap;text-align:left}
+thead th.rc{text-align:right}
+tbody td{padding:7px 8px;border-bottom:1px solid #f3f4f8;color:#2c3d5e;vertical-align:middle;white-space:nowrap}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover td{background:#f7f9fc}
+.pill{display:inline-block;font-size:10px;font-weight:700;padding:2px 8px;border-radius:10px}
+.ph{background:#d4edda;color:#155724}
+.pm{background:#fff3cd;color:#7d5a00}
+.pl{background:#fde8e8;color:#8b1a1a}
+.p0{background:#f0f0f0;color:#888}
+.mbar{width:60px;height:5px;background:#eef0f5;border-radius:3px;overflow:hidden;display:inline-block;vertical-align:middle}
+.mfill{height:100%;border-radius:3px}
+.gb{display:inline-block;font-size:10px;font-weight:700;padding:2px 7px;border-radius:8px}
+.ga{background:#e8f4fb;color:#042C53}
+.gb2{background:#fef3e2;color:#7d5a00}
+.gc{background:#fde8e8;color:#8b1a1a}
+.cb-집중관리{background:#fde8e8;color:#8b1a1a}
+.cb-일반{background:#e8f4fb;color:#042C53}
+.cb-공사비확보{background:#fff3cd;color:#7d5a00}
+.cb-신규{background:#e9f7ec;color:#155724}
+.cb{display:inline-block;font-size:10px;font-weight:700;padding:2px 7px;border-radius:8px}
+/* 월 셀 */
+.mc-hit{font-weight:700;color:#16a34a}
+.mc-miss{color:#e53e3e}
+.mc-empty{color:#d0d5e0}
+.mc-future{color:#c0c8d8}
+/* 클릭 힌트 */
+tbody tr{cursor:pointer}
+/* 잔여 위험 */
+.rem-red{color:#e53e3e;font-weight:700}
+.rem-ok{color:#16a34a;font-weight:700}
+
+/* ── 팝업 모달 ── */
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(13,31,60,.45);backdrop-filter:blur(4px);z-index:1000;align-items:center;justify-content:center;padding:20px}
+.modal-bg.open{display:flex}
+.modal{background:#fff;border-radius:18px;width:100%;max-width:740px;box-shadow:0 24px 60px rgba(0,0,0,.22);overflow:hidden;animation:popIn .22s cubic-bezier(.4,0,.2,1)}
+@keyframes popIn{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:scale(1)}}
+.modal-head{padding:20px 24px 14px;border-bottom:1.5px solid #eef0f5;display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.modal-name{font-size:17px;font-weight:700;color:#0d1f3c;margin-bottom:4px}
+.modal-meta{font-size:12px;color:#9aa5be;display:flex;gap:14px;flex-wrap:wrap}
+.modal-close{background:none;border:none;font-size:20px;color:#9aa5be;cursor:pointer;width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:background .15s}
+.modal-close:hover{background:#f0f2f5;color:#0d1f3c}
+.modal-body{padding:20px 24px}
+.modal-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:18px}
+.mstat{background:#f7f9fc;border-radius:10px;padding:10px 12px;text-align:center}
+.mstat .ml{font-size:10px;color:#9aa5be;font-weight:600;margin-bottom:2px}
+.mstat .mv{font-size:18px;font-weight:700;color:#0d1f3c}
+.mstat .ms{font-size:10px;color:#9aa5be;margin-top:1px}
+.modal-chart-wrap{position:relative;width:100%;height:220px;margin-bottom:16px}
+.modal-chart-tabs{display:flex;gap:6px;margin-bottom:12px}
+.mctab{background:#eef0f5;border:none;border-radius:8px;padding:5px 12px;font-size:11px;font-weight:600;color:#6b7a99;cursor:pointer;transition:background .15s,color .15s}
+.mctab.on{color:#fff}
+.modal-monthly{overflow-x:auto}
+.modal-monthly table{width:100%;border-collapse:collapse;font-size:11px}
+.modal-monthly th{font-size:10px;color:#9aa5be;font-weight:600;padding:4px 6px 6px;border-bottom:1.5px solid #eef0f5;text-align:right;white-space:nowrap}
+.modal-monthly th:first-child{text-align:left}
+.modal-monthly td{padding:5px 6px;border-bottom:1px solid #f3f4f8;text-align:right;color:#2c3d5e;white-space:nowrap}
+.modal-monthly td:first-child{text-align:left;color:#9aa5be;font-weight:600}
+.modal-monthly tr.total-row td{border-top:1.5px solid #eef0f5;border-bottom:none;font-weight:700;background:#f7f9fc}
+.diff-pos{color:#16a34a;font-weight:700}
+.diff-neg{color:#e53e3e;font-weight:700}
+.diff-zero{color:#9aa5be}
+
+@keyframes emojiPop {
+  0%   { opacity:0; transform: scale(0) translateY(0); }
+  40%  { opacity:1; transform: scale(1.3) translateY(-20px); }
+  100% { opacity:0; transform: scale(1) translateY(-60px); }
+}
+
+tbody tr.total-row td { background:#f0f4f8; font-weight:700; color:#0d1f3c; border-top:2px solid #d0d8e8; border-bottom:none; }
+tbody tr.total-row td.tc-accent { color:#002941; }
+tbody tr.total-row td.tc-move  { color:#0085AD; }
+tbody tr.total-row td.tc-unsp  { color:#d97706; }
+</style>
+</head>
+<body>
+
+<!-- 헤더 -->
+<div class="hdr">
+  <div>
+    <h1>📊 2026년 마케팅팀 실적 대시보드</h1>
+    <p>기준일: 2026년 6월 30일 &nbsp;|&nbsp; GS E&C 건축·주택마케팅팀</p>
+  </div>
+  <span class="badge">6월 기준</span>
+</div>
+
+<!-- KPI 카드 -->
+<div class="kpi-row">
+  <div class="kpi" id="kpi-sale" onclick="switchTab('sale')" style="--ac:#002941;--gl:rgba(0,41,65,.08)">
+    <div class="top-bar" style="background:linear-gradient(90deg,#002941,#0085AD)"></div>
+    <div class="ico" style="background:#e8f4fb">🏢</div>
+    <div class="lbl">분양 (계약)</div>
+    <div class="val">4,596<span>세대</span></div>
+    <div class="sub">목표 3,662 · 잔여 1,891세대</div>
+    <div class="pb"><div class="pf" style="width:36.5%;background:#002941"></div></div>
+    <div class="rate-row"><span>연간 달성률</span><span style="font-weight:700;color:#002941">36.5%</span></div>
+    <div class="hint">▼ 클릭하면 상세 데이터 보기</div>
+  </div>
+  <div class="kpi" id="kpi-move" onclick="switchTab('move')" style="--ac:#0085AD;--gl:rgba(0,133,173,.08)">
+    <div class="top-bar" style="background:linear-gradient(90deg,#0085AD,#00b5e2)"></div>
+    <div class="ico" style="background:#e0f5fb">🏠</div>
+    <div class="lbl">입주 (잔금완납)</div>
+    <div class="val">9,572<span>세대</span></div>
+    <div class="sub">목표 14,567 · 잔여 5,221세대</div>
+    <div class="pb"><div class="pf" style="width:65.7%;background:#0085AD"></div></div>
+    <div class="rate-row"><span>연간 달성률</span><span style="font-weight:700;color:#0085AD">65.7%</span></div>
+    <div class="hint">▼ 클릭하면 상세 데이터 보기</div>
+  </div>
+  <div class="kpi" id="kpi-unsp" onclick="switchTab('unsp')" style="--ac:#d97706;--gl:rgba(217,119,6,.08)">
+    <div class="top-bar" style="background:linear-gradient(90deg,#d97706,#fbbf24)"></div>
+    <div class="ico" style="background:#fef3e2">🏚️</div>
+    <div class="lbl">미분양 해소</div>
+    <div class="val">2,371<span>세대</span></div>
+    <div class="sub">목표 3,662 · 잔여 1,307세대</div>
+    <div class="pb"><div class="pf" style="width:64.7%;background:#d97706"></div></div>
+    <div class="rate-row"><span>연간 달성률</span><span style="font-weight:700;color:#d97706">64.7%</span></div>
+    <div class="hint">▼ 클릭하면 상세 데이터 보기</div>
+  </div>
+</div>
+
+<!-- 차트 3개 (항상 보임) -->
+<div class="chart-row">
+  <!-- 분양 차트 -->
+  <div class="chart-card" id="cc-sale">
+    <div class="cc-title"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#002941;flex-shrink:0"></span>분양 누적 실적 추세</div>
+    <div class="cc-sub">목표선(점선) vs 실적선(실선) — 포인트 호버 시 수치 표시</div>
+    <div class="ch"><canvas id="saleLineChart"></canvas></div>
+    <div class="legend">
+      <div class="leg-item"><div class="leg-dash" style="--c:#002941"></div>누적목표</div>
+      <div class="leg-item"><div class="leg-dot" style="background:#002941"></div>누적실적</div>
+    </div>
+  </div>
+  <!-- 입주 차트 -->
+  <div class="chart-card" id="cc-move">
+    <div class="cc-title"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#0085AD;flex-shrink:0"></span>입주 누적 실적 추세</div>
+    <div class="cc-sub">목표선(점선) vs 실적선(실선) — 포인트 호버 시 수치 표시</div>
+    <div class="ch"><canvas id="moveLineChart"></canvas></div>
+    <div class="legend">
+      <div class="leg-item"><div class="leg-dash" style="--c:#0085AD"></div>누적목표</div>
+      <div class="leg-item"><div class="leg-dot" style="background:#0085AD"></div>누적실적</div>
+    </div>
+  </div>
+  <!-- 미분양 차트 -->
+  <div class="chart-card" id="cc-unsp">
+    <div class="cc-title"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#d97706;flex-shrink:0"></span>미분양 해소 추세</div>
+    <div class="cc-sub">목표선(점선) vs 실적선(실선) — 포인트 호버 시 수치 표시</div>
+    <div class="ch"><canvas id="unspLineChart"></canvas></div>
+    <div class="legend">
+      <div class="leg-item"><div class="leg-dash" style="--c:#d97706"></div>누적목표</div>
+      <div class="leg-item"><div class="leg-dot" style="background:#d97706"></div>누적실적</div>
+    </div>
+  </div>
+</div>
+
+<!-- 상세 테이블 패널 -->
+<div class="cpanel">
+
+  <!-- 분양 패널 -->
+  <div id="panel-sale">
+    <div class="ptop">
+      <div class="ptitle"><span class="dot" style="background:#002941"></span>분양목표 — 프로젝트별 월별 실적 전체 (16개 단지)</div>
+      <div class="pstats">
+        <div class="pstat"><div class="ps-l">연간목표</div><div class="ps-v">12,592</div><div class="ps-s">세대</div></div>
+        <div class="pstat"><div class="ps-l">누계실적</div><div class="ps-v" style="color:#002941">4,596</div><div class="ps-s">세대</div></div>
+        <div class="pstat"><div class="ps-l">달성률</div><div class="ps-v" style="color:#002941">36.5%</div><div class="ps-s">6월기준</div></div>
+        <div class="pstat"><div class="ps-l">6월실적</div><div class="ps-v">871</div><div class="ps-s">목표550 대비158.4%</div></div>
+      </div>
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr>
+          <th>NO</th><th>프로젝트명</th><th>개시</th><th class="rc">공급세대</th><th class="rc">연간목표</th>
+          <th class="rc">1월<br><span style="font-weight:400;color:#b0b9ce">목표/실적</span></th>
+          <th class="rc">2월<br><span style="font-weight:400;color:#b0b9ce">목표/실적</span></th>
+          <th class="rc">3월<br><span style="font-weight:400;color:#b0b9ce">목표/실적</span></th>
+          <th class="rc">4월<br><span style="font-weight:400;color:#b0b9ce">목표/실적</span></th>
+          <th class="rc">5월<br><span style="font-weight:400;color:#b0b9ce">목표/실적</span></th>
+          <th class="rc">6월<br><span style="font-weight:400;color:#b0b9ce">목표/실적</span></th>
+          <th class="rc">7~12월<br><span style="font-weight:400;color:#b0b9ce">잔여목표</span></th>
+          <th class="rc">누계목표</th><th class="rc">누계실적</th>
+          <th>달성률</th><th>진척</th>
+        </tr></thead>
+        <tbody id="saleTbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 입주 패널 -->
+  <div id="panel-move" style="display:none">
+    <div class="ptop">
+      <div class="ptitle"><span class="dot" style="background:#0085AD"></span>입주목표 — 프로젝트별 월별 실적 전체 (19개 단지)</div>
+      <div class="pstats">
+        <div class="pstat"><div class="ps-l">연간목표</div><div class="ps-v">14,567</div><div class="ps-s">세대</div></div>
+        <div class="pstat"><div class="ps-l">누계실적</div><div class="ps-v" style="color:#0085AD">9,572</div><div class="ps-s">세대</div></div>
+        <div class="pstat"><div class="ps-l">달성률</div><div class="ps-v" style="color:#0085AD">65.7%</div><div class="ps-s">6월기준</div></div>
+        <div class="pstat"><div class="ps-l">6월실적</div><div class="ps-v">2,197</div><div class="ps-s">목표1,950 대비112.7%</div></div>
+      </div>
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr>
+          <th>NO</th><th>프로젝트명</th><th>등급</th><th class="rc">공급</th><th class="rc">연간목표</th>
+          <th class="rc">1월<br><span style="font-weight:400;color:#b0b9ce">목표/실적</span></th>
+          <th class="rc">2월<br><span style="font-weight:400;color:#b0b9ce">목표/실적</span></th>
+          <th class="rc">3월<br><span style="font-weight:400;color:#b0b9ce">목표/실적</span></th>
+          <th class="rc">4월<br><span style="font-weight:400;color:#b0b9ce">목표/실적</span></th>
+          <th class="rc">5월<br><span style="font-weight:400;color:#b0b9ce">목표/실적</span></th>
+          <th class="rc">6월<br><span style="font-weight:400;color:#b0b9ce">목표/실적</span></th>
+          <th class="rc">7~12월<br><span style="font-weight:400;color:#b0b9ce">잔여목표</span></th>
+          <th class="rc">누계목표</th><th class="rc">누계실적</th>
+          <th>달성률</th><th>진척</th>
+        </tr></thead>
+        <tbody id="moveTbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 미분양 패널 -->
+  <div id="panel-unsp" style="display:none">
+    <div class="ptop">
+      <div class="ptitle"><span class="dot" style="background:#d97706"></span>미분양 해소 — 프로젝트별 월별 실적 전체 (24개 단지)</div>
+      <div class="pstats">
+        <div class="pstat"><div class="ps-l">25년말잔여</div><div class="ps-v">4,262</div><div class="ps-s">세대</div></div>
+        <div class="pstat"><div class="ps-l">해소실적</div><div class="ps-v" style="color:#d97706">2,355</div><div class="ps-s">세대</div></div>
+        <div class="pstat"><div class="ps-l">해소율</div><div class="ps-v" style="color:#d97706">55.3%</div><div class="ps-s">6월기준</div></div>
+        <div class="pstat"><div class="ps-l">6월실적</div><div class="ps-v" style="color:#e53e3e">117</div><div class="ps-s">목표304 대비38.5%</div></div>
+        <div class="pstat"><div class="ps-l">현재 총잔여</div><div class="ps-v" style="color:#e53e3e">1,891</div><div class="ps-s">세대 (6월말)</div></div>
+      </div>
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr>
+          <th>구분</th><th>NO</th><th>프로젝트명</th><th class="rc">공급</th><th class="rc">25말잔여</th>
+          <th class="rc">1월<br><span style="font-weight:400;color:#b0b9ce">목표/실적</span></th>
+          <th class="rc">2월<br><span style="font-weight:400;color:#b0b9ce">목표/실적</span></th>
+          <th class="rc">3월<br><span style="font-weight:400;color:#b0b9ce">목표/실적</span></th>
+          <th class="rc">4월<br><span style="font-weight:400;color:#b0b9ce">목표/실적</span></th>
+          <th class="rc">5월<br><span style="font-weight:400;color:#b0b9ce">목표/실적</span></th>
+          <th class="rc">6월<br><span style="font-weight:400;color:#b0b9ce">목표/실적</span></th>
+          <th class="rc">연간목표</th><th class="rc">해소실적</th><th class="rc">현잔여</th><th class="rc">현계약률</th>
+          <th>해소율</th><th>진척</th>
+        </tr></thead>
+        <tbody id="unspTbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const MN=['1월','2월','3월','4월','5월','6월','7월','8월','9월','10월','11월','12월'];
+
+/* ── 데이터 ── */
+const SALE=[
+  {no:1,supply:1275,name:'북오산자이리버블시티',start:'1월',annual:1275,cumT:1275,cumA:1250,m:[{t:0,a:0},{t:638,a:559},{t:128,a:513},{t:128,a:158},{t:102,a:13},{t:89,a:7},{t:76,a:null},{t:64,a:null},{t:50,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null}]},
+  {no:2,supply:505,name:'구리역하이니티리버파크',start:'2월',annual:505,cumT:505,cumA:440,m:[{t:0,a:0},{t:0,a:0},{t:253,a:349},{t:51,a:0},{t:51,a:60},{t:40,a:31},{t:35,a:null},{t:30,a:null},{t:25,a:null},{t:20,a:null},{t:0,a:null},{t:0,a:null}]},
+  {no:3,supply:509,name:'창원자이더스카이',start:'3월',annual:509,cumT:509,cumA:409,m:[{t:0,a:0},{t:0,a:0},{t:0,a:0},{t:255,a:78},{t:51,a:168},{t:51,a:163},{t:41,a:null},{t:36,a:null},{t:30,a:null},{t:25,a:null},{t:20,a:null},{t:0,a:null}]},
+  {no:4,supply:1638,name:'아산탕정자이메트로시티',start:'3월',annual:1638,cumT:1638,cumA:1576,m:[{t:0,a:0},{t:0,a:0},{t:0,a:0},{t:655,a:1032},{t:164,a:197},{t:164,a:347},{t:164,a:null},{t:131,a:null},{t:115,a:null},{t:98,a:null},{t:82,a:null},{t:65,a:null}]},
+  {no:5,supply:946,name:'도안자이센텀리체1단지',start:'5월',annual:946,cumT:946,cumA:475,m:[{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:473,a:229},{t:95,a:246},{t:95,a:null},{t:76,a:null},{t:66,a:null},{t:57,a:null},{t:47,a:null},{t:37,a:null}]},
+  {no:6,supply:834,name:'도안자이센텀리체2단지',start:'5월',annual:834,cumT:834,cumA:258,m:[{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:417,a:182},{t:83,a:76},{t:83,a:null},{t:67,a:null},{t:58,a:null},{t:51,a:null},{t:43,a:null},{t:32,a:null}]},
+  {no:7,supply:188,name:'라클라체자이드파인',start:'5월',annual:188,cumT:188,cumA:188,m:[{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:113,a:187},{t:28,a:1},{t:28,a:null},{t:19,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null}]},
+  {no:8,supply:1517,name:'북오산자이드포레',start:'6월',annual:1381,cumT:1381,cumA:0,m:[{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:759,a:null},{t:152,a:null},{t:152,a:null},{t:121,a:null},{t:106,a:null},{t:91,a:null}]},
+  {no:9,supply:775,name:'백석시그니처자이',start:'6월',annual:716,cumT:716,cumA:0,m:[{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:294,a:null},{t:117,a:null},{t:94,a:null},{t:82,a:null},{t:70,a:null},{t:59,a:null}]},
+  {no:10,supply:470,name:'산곡역자이힐스테이트&하늘채',start:'7월',annual:470,cumT:470,cumA:0,m:[{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:181,a:null},{t:52,a:null},{t:26,a:null},{t:104,a:null},{t:78,a:null},{t:29,a:null}]},
+  {no:11,supply:419,name:'부산 연산동',start:'7월',annual:419,cumT:419,cumA:0,m:[{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:230,a:null},{t:46,a:null},{t:46,a:null},{t:37,a:null},{t:32,a:null},{t:28,a:null}]},
+  {no:12,supply:658,name:'목동 윤슬자이',start:'7월',annual:658,cumT:658,cumA:0,m:[{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:461,a:null},{t:99,a:null},{t:66,a:null},{t:32,a:null},{t:0,a:null},{t:0,a:null}]},
+  {no:13,supply:1783,name:'오산헤리티지자이',start:'7월',annual:998,cumT:998,cumA:0,m:[{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:445,a:null},{t:178,a:null},{t:142,a:null},{t:124,a:null},{t:107,a:null}]},
+  {no:14,supply:360,name:'달서자이제니크',start:'7월',annual:201,cumT:201,cumA:0,m:[{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:90,a:null},{t:36,a:null},{t:28,a:null},{t:25,a:null},{t:21,a:null}]},
+  {no:15,supply:573,name:'원주자이',start:'9월',annual:246,cumT:246,cumA:0,m:[{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:143,a:null},{t:57,a:null},{t:45,a:null}]},
+  {no:16,supply:1354,name:'안산성포동',start:'10월',annual:473,cumT:473,cumA:0,m:[{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:338,a:null},{t:135,a:null}]},
+  {no:17,supply:1269,name:'중계본동',start:'10월',annual:1135,cumT:1135,cumA:0,m:[{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:935,a:null},{t:200,a:null}]},
+];
+const MOVE=[
+  {no:1,name:'별내자이더스타이그제큐티브(경기)',grade:'C',supply:760,annual:470,cumT:471,cumA:202,m:[{t:0,a:2},{t:10,a:13},{t:76,a:43},{t:38,a:54},{t:38,a:51},{t:27,a:39},{t:27,a:null},{t:27,a:null},{t:19,a:null},{t:114,a:null},{t:57,a:null},{t:38,a:null}]},
+  {no:2,name:'철산자이브리에르(경기)',grade:'A',supply:1490,annual:1490,cumT:1490,cumA:1467,m:[{t:240,a:519},{t:600,a:508},{t:500,a:396},{t:90,a:24},{t:40,a:16},{t:20,a:4},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null}]},
+  {no:3,name:'아산자이그랜드파크(충남)',grade:'C',supply:1429,annual:1149,cumT:1149,cumA:830,m:[{t:0,a:null},{t:0,a:165},{t:380,a:346},{t:340,a:236},{t:100,a:45},{t:100,a:38},{t:70,a:null},{t:20,a:null},{t:20,a:null},{t:20,a:null},{t:50,a:null},{t:49,a:null}]},
+  {no:4,name:'범어자이(대구)',grade:'A',supply:451,annual:451,cumT:452,cumA:368,m:[{t:0,a:null},{t:0,a:102},{t:158,a:152},{t:203,a:83},{t:68,a:10},{t:23,a:21},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null}]},
+  {no:5,name:'영등포자이디그니티(서울)',grade:'A',supply:707,annual:707,cumT:707,cumA:528,m:[{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:318,a:328},{t:212,a:196},{t:71,a:4},{t:36,a:null},{t:35,a:null},{t:35,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null}]},
+  {no:6,name:'운정자이시그니처(경기)',grade:'A',supply:988,annual:988,cumT:988,cumA:950,m:[{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:415,a:752},{t:306,a:163},{t:99,a:35},{t:99,a:null},{t:49,a:null},{t:20,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null}]},
+  {no:7,name:'운암자이포레나퍼스티체(광주)',grade:'C',supply:1687,annual:1602,cumT:1602,cumA:1454,m:[{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:337,a:752},{t:422,a:356},{t:422,a:346},{t:169,a:null},{t:84,a:null},{t:67,a:null},{t:50,a:null},{t:34,a:null},{t:17,a:null}]},
+  {no:8,name:'대명자이그랜드시티(대구)',grade:'C',supply:2023,annual:1943,cumT:1944,cumA:1808,m:[{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:637},{t:405,a:743},{t:607,a:428},{t:243,a:null},{t:203,a:null},{t:142,a:null},{t:142,a:null},{t:101,a:null},{t:101,a:null}]},
+  {no:9,name:'포항자이애서턴(경북)',grade:'B',supply:1433,annual:1303,cumT:1303,cumA:955,m:[{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:53},{t:287,a:902},{t:430,a:null},{t:172,a:null},{t:143,a:null},{t:100,a:null},{t:100,a:null},{t:71,a:null}]},
+  {no:10,name:'안양자이더포레스트(경기)',grade:'A',supply:483,annual:483,cumT:483,cumA:328,m:[{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:232,a:328},{t:135,a:null},{t:48,a:null},{t:39,a:null},{t:24,a:null},{t:5,a:null},{t:0,a:null}]},
+  {no:11,name:'은평자이더스타(서울)',grade:'C',supply:312,annual:282,cumT:282,cumA:52,m:[{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:62,a:52},{t:94,a:null},{t:37,a:null},{t:31,a:null},{t:22,a:null},{t:22,a:null},{t:14,a:null}]},
+  {no:12,name:'인덕원퍼스비엘(경기)',grade:'A',supply:601,annual:601,cumT:601,cumA:0,m:[{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:270,a:null},{t:180,a:null},{t:60,a:null},{t:31,a:null},{t:30,a:null},{t:30,a:null}]},
+  {no:13,name:'원주자이센트로(강원)',grade:'C',supply:970,annual:830,cumT:830,cumA:0,m:[{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:194,a:null},{t:290,a:null},{t:115,a:null},{t:95,a:null},{t:68,a:null},{t:68,a:null}]},
+  {no:14,name:'복대자이더스카이(충북)',grade:'A',supply:715,annual:715,cumT:715,cumA:0,m:[{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:358,a:null},{t:286,a:null},{t:64,a:null},{t:7,a:null},{t:0,a:null}]},
+  {no:15,name:'이천자이더리체(경기)',grade:'A',supply:558,annual:548,cumT:548,cumA:0,m:[{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:235,a:null},{t:173,a:null},{t:56,a:null},{t:56,a:null},{t:28,a:null}]},
+  {no:16,name:'포항자이디오션(경북)',grade:'B',supply:212,annual:72,cumT:72,cumA:0,m:[{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:51,a:null},{t:21,a:null}]},
+  {no:17,name:'영주자이시그니처(경북)',grade:'B',supply:763,annual:300,cumT:300,cumA:0,m:[{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:300,a:null}]},
+  {no:18,name:'영통역자이프라시엘(경기)',grade:'A',supply:472,annual:0,cumT:0,cumA:0,m:[{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null}]},
+  {no:19,name:'이문아이파크자이(1,2단지)',grade:'A',supply:630,annual:630,cumT:630,cumA:630,m:[{t:451,a:451},{t:128,a:128},{t:39,a:39},{t:12,a:12},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null},{t:0,a:null}]},
+];
+const UNSP=[
+  {cat:'집중관리',no:1,name:'음성자이센트럴시티',supply:1505,rem25:607,annT:496,annA:74,finalRem:533,rate:14.9,cr:64.6,m:[{t:2,a:0,r:607},{t:2,a:4,r:603},{t:2,a:1,r:602},{t:60,a:0,r:602},{t:60,a:0,r:602},{t:60,a:69,r:533},{t:55,a:null,r:533},{t:55,a:null,r:533},{t:55,a:null,r:533},{t:50,a:null,r:533},{t:50,a:null,r:533},{t:45,a:null,r:533}]},
+  {cat:'집중관리',no:2,name:'아산자이그랜드파크',supply:1588,rem25:490,annT:325,annA:4,finalRem:486,rate:1.2,cr:69.4,m:[{t:15,a:4,r:486},{t:15,a:0,r:486},{t:15,a:0,r:486},{t:15,a:0,r:486},{t:15,a:0,r:486},{t:40,a:0,r:486},{t:40,a:null,r:486},{t:40,a:null,r:486},{t:40,a:null,r:486},{t:40,a:null,r:486},{t:30,a:null,r:486},{t:20,a:null,r:486}]},
+  {cat:'집중관리',no:3,name:'범어자이(OT)',supply:52,rem25:50,annT:50,annA:8,finalRem:42,rate:16.0,cr:19.2,m:[{t:0,a:0,r:50},{t:0,a:0,r:50},{t:0,a:2,r:48},{t:0,a:6,r:42},{t:20,a:0,r:42},{t:15,a:0,r:42},{t:10,a:null,r:42},{t:5,a:null,r:42},{t:0,a:null,r:42},{t:0,a:null,r:42},{t:0,a:null,r:42},{t:0,a:null,r:42}]},
+  {cat:'집중관리',no:4,name:'원주자이센트로',supply:970,rem25:82,annT:82,annA:52,finalRem:30,rate:63.4,cr:96.9,m:[{t:15,a:8,r:74},{t:15,a:11,r:63},{t:10,a:13,r:50},{t:10,a:7,r:43},{t:10,a:4,r:39},{t:10,a:9,r:30},{t:7,a:null,r:30},{t:5,a:null,r:30},{t:0,a:null,r:30},{t:0,a:null,r:30},{t:0,a:null,r:30},{t:0,a:null,r:30}]},
+  {cat:'일반',no:5,name:'별내자이더스타(생숙)',supply:604,rem25:1,annT:1,annA:0,finalRem:1,rate:0,cr:99.8,m:[{t:0,a:null,r:1},{t:0,a:null,r:1},{t:0,a:null,r:1},{t:0,a:null,r:1},{t:0,a:null,r:1},{t:0,a:0,r:1},{t:0,a:null,r:1},{t:0,a:null,r:1},{t:0,a:null,r:1},{t:0,a:null,r:1},{t:0,a:null,r:1},{t:1,a:null,r:1}]},
+  {cat:'일반',no:6,name:'범어자이(주복)',supply:399,rem25:1,annT:1,annA:1,finalRem:0,rate:100.0,cr:100.0,m:[{t:0,a:1,r:0},{t:0,a:0,r:0},{t:1,a:null,r:0},{t:0,a:null,r:0},{t:0,a:null,r:0},{t:0,a:0,r:0},{t:0,a:null,r:0},{t:0,a:null,r:0},{t:0,a:null,r:0},{t:0,a:null,r:0},{t:0,a:null,r:0},{t:0,a:null,r:0}]},
+  {cat:'일반',no:7,name:'운암자이포레나퍼스티체',supply:566,rem25:30,annT:30,annA:29,finalRem:1,rate:96.7,cr:99.8,m:[{t:15,a:17,r:13},{t:6,a:10,r:3},{t:5,a:2,r:1},{t:2,a:null,r:1},{t:1,a:null,r:1},{t:1,a:0,r:1},{t:0,a:null,r:1},{t:0,a:null,r:1},{t:0,a:null,r:1},{t:0,a:null,r:1},{t:0,a:null,r:1},{t:0,a:null,r:1}]},
+  {cat:'일반',no:8,name:'부천아테라자이',supply:120,rem25:2,annT:2,annA:2,finalRem:0,rate:100.0,cr:100.0,m:[{t:0,a:2,r:0},{t:0,a:0,r:0},{t:1,a:null,r:0},{t:1,a:null,r:0},{t:0,a:null,r:0},{t:0,a:0,r:0},{t:0,a:null,r:0},{t:0,a:null,r:0},{t:0,a:null,r:0},{t:0,a:null,r:0},{t:0,a:null,r:0},{t:0,a:null,r:0}]},
+  {cat:'일반',no:9,name:'청주센텀푸르지오자이',supply:769,rem25:35,annT:35,annA:35,finalRem:0,rate:100.0,cr:100.0,m:[{t:25,a:28,r:7},{t:10,a:7,r:0},{t:0,a:null,r:0},{t:0,a:null,r:0},{t:0,a:null,r:0},{t:0,a:0,r:0},{t:0,a:null,r:0},{t:0,a:null,r:0},{t:0,a:null,r:0},{t:0,a:null,r:0},{t:0,a:null,r:0},{t:0,a:null,r:0}]},
+  {cat:'일반',no:10,name:'양산자이파크팰리체',supply:842,rem25:649,annT:340,annA:97,finalRem:552,rate:28.5,cr:34.4,m:[{t:30,a:27,r:622},{t:20,a:23,r:599},{t:20,a:13,r:586},{t:60,a:6,r:580},{t:50,a:12,r:568},{t:40,a:16,r:552},{t:20,a:null,r:552},{t:20,a:null,r:552},{t:20,a:null,r:552},{t:20,a:null,r:552},{t:20,a:null,r:552},{t:20,a:null,r:552}]},
+  {cat:'일반',no:11,name:'도룡자이라피크',supply:299,rem25:49,annT:49,annA:25,finalRem:24,rate:51.0,cr:92.0,m:[{t:5,a:4,r:45},{t:30,a:7,r:38},{t:14,a:7,r:31},{t:0,a:3,r:28},{t:0,a:4,r:24},{t:0,a:0,r:24},{t:0,a:null,r:24},{t:0,a:null,r:24},{t:0,a:null,r:24},{t:0,a:null,r:24},{t:0,a:null,r:24},{t:0,a:null,r:24}]},
+  {cat:'공사비확보',no:12,name:'대구역자이더스타',supply:424,rem25:2,annT:2,annA:2,finalRem:0,rate:100.0,cr:100.0,m:[{t:0,a:0,r:2},{t:0,a:0,r:2},{t:1,a:0,r:2},{t:1,a:0,r:2},{t:0,a:2,r:0},{t:0,a:0,r:0},{t:0,a:null,r:0},{t:0,a:null,r:0},{t:0,a:null,r:0},{t:0,a:null,r:0},{t:0,a:null,r:0},{t:0,a:null,r:0}]},
+  {cat:'공사비확보',no:13,name:'은평자이더스타(도생)',supply:227,rem25:7,annT:7,annA:0,finalRem:7,rate:0,cr:96.9,m:[{t:0,a:0,r:7},{t:0,a:0,r:7},{t:0,a:0,r:7},{t:0,a:0,r:7},{t:3,a:0,r:7},{t:3,a:0,r:7},{t:1,a:null,r:7},{t:0,a:null,r:7},{t:0,a:null,r:7},{t:0,a:null,r:7},{t:0,a:null,r:7},{t:0,a:null,r:7}]},
+  {cat:'공사비확보',no:14,name:'두류역자이',supply:117,rem25:2,annT:2,annA:2,finalRem:0,rate:100.0,cr:100.0,m:[{t:0,a:0,r:2},{t:1,a:0,r:2},{t:1,a:0,r:2},{t:0,a:0,r:2},{t:0,a:2,r:0},{t:0,a:0,r:0},{t:0,a:null,r:0},{t:0,a:null,r:0},{t:0,a:null,r:0},{t:0,a:null,r:0},{t:0,a:null,r:0},{t:0,a:null,r:0}]},
+  {cat:'공사비확보',no:15,name:'이문아이파크자이(3단지)',supply:134,rem25:8,annT:8,annA:8,finalRem:0,rate:100.0,cr:100.0,m:[{t:0,a:0,r:8},{t:0,a:0,r:8},{t:0,a:0,r:8},{t:0,a:0,r:8},{t:0,a:8,r:0},{t:3,a:0,r:0},{t:3,a:null,r:0},{t:2,a:null,r:0},{t:0,a:null,r:0},{t:0,a:null,r:0},{t:0,a:null,r:0},{t:0,a:null,r:0}]},
+  {cat:'공사비확보',no:16,name:'여주역자이헤리티지',supply:769,rem25:5,annT:0,annA:0,finalRem:5,rate:0,cr:99.3,m:[{t:0,a:0,r:5},{t:0,a:0,r:5},{t:0,a:0,r:5},{t:0,a:0,r:5},{t:0,a:0,r:5},{t:0,a:0,r:5},{t:0,a:null,r:5},{t:0,a:null,r:5},{t:0,a:null,r:5},{t:0,a:null,r:5},{t:0,a:null,r:5},{t:0,a:null,r:5}]},
+  {cat:'공사비확보',no:17,name:'순천그랜드파크자이',supply:903,rem25:10,annT:0,annA:4,finalRem:6,rate:0,cr:99.3,m:[{t:0,a:0,r:10},{t:0,a:0,r:10},{t:0,a:0,r:10},{t:0,a:3,r:7},{t:0,a:0,r:7},{t:0,a:1,r:6},{t:0,a:null,r:6},{t:0,a:null,r:6},{t:0,a:null,r:6},{t:0,a:null,r:6},{t:0,a:null,r:6},{t:0,a:null,r:6}]},
+  {cat:'공사비확보',no:18,name:'성성자이레이크파크',supply:883,rem25:47,annT:47,annA:2,finalRem:45,rate:4.3,cr:94.9,m:[{t:2,a:1,r:46},{t:2,a:1,r:45},{t:2,a:0,r:45},{t:2,a:0,r:45},{t:2,a:0,r:45},{t:5,a:0,r:45},{t:5,a:null,r:45},{t:5,a:null,r:45},{t:5,a:null,r:45},{t:5,a:null,r:45},{t:5,a:null,r:45},{t:7,a:null,r:45}]},
+  {cat:'공사비확보',no:19,name:'아산탕정자이퍼스트시티',supply:797,rem25:67,annT:67,annA:0,finalRem:67,rate:0,cr:91.6,m:[{t:0,a:0,r:67},{t:0,a:0,r:67},{t:0,a:0,r:67},{t:0,a:0,r:67},{t:0,a:0,r:67},{t:10,a:0,r:67},{t:10,a:null,r:67},{t:10,a:null,r:67},{t:10,a:null,r:67},{t:10,a:null,r:67},{t:10,a:null,r:67},{t:7,a:null,r:67}]},
+  {cat:'공사비확보',no:20,name:'아산탕정자이센트럴시티',supply:1238,rem25:35,annT:35,annA:0,finalRem:35,rate:0,cr:97.2,m:[{t:0,a:0,r:35},{t:0,a:0,r:35},{t:0,a:0,r:35},{t:0,a:0,r:35},{t:0,a:0,r:35},{t:5,a:0,r:35},{t:5,a:null,r:35},{t:5,a:null,r:35},{t:5,a:null,r:35},{t:5,a:null,r:35},{t:5,a:null,r:35},{t:5,a:null,r:35}]},
+  {cat:'신규',no:21,name:'안양자이헤리티온(일반)',supply:639,rem25:241,annT:241,annA:238,finalRem:3,rate:98.8,cr:99.5,m:[{t:90,a:48,r:193},{t:30,a:63,r:130},{t:20,a:44,r:86},{t:60,a:42,r:44},{t:30,a:37,r:7},{t:11,a:4,r:3},{t:0,a:null,r:3},{t:0,a:null,r:3},{t:0,a:null,r:3},{t:0,a:null,r:3},{t:0,a:null,r:3},{t:0,a:null,r:3}]},
+  {cat:'신규',no:22,name:'수지자이에디시온',supply:480,rem25:480,annT:480,annA:451,finalRem:29,rate:94.0,cr:94.0,m:[{t:168,a:217,r:263},{t:15,a:9,r:254},{t:82,a:54,r:200},{t:48,a:54,r:146},{t:24,a:106,r:40},{t:24,a:11,r:29},{t:24,a:null,r:29},{t:24,a:null,r:29},{t:24,a:null,r:29},{t:19,a:null,r:29},{t:14,a:null,r:29},{t:14,a:null,r:29}]},
+  {cat:'신규',no:23,name:'역삼센트럴자이(일반)',supply:87,rem25:87,annT:87,annA:87,finalRem:0,rate:100.0,cr:100.0,m:[{t:87,a:87,r:0},{t:0,a:0,r:0},{t:0,a:0,r:0},{t:0,a:0,r:0},{t:0,a:0,r:0},{t:0,a:0,r:0},{t:0,a:null,r:0},{t:0,a:null,r:0},{t:0,a:null,r:0},{t:0,a:null,r:0},{t:0,a:null,r:0},{t:0,a:null,r:0}]},
+  {cat:'신규',no:24,name:'북오산자이리버블시티',supply:1275,rem25:1275,annT:1275,annA:1250,finalRem:25,rate:98.0,cr:98.0,m:[{t:383,a:0,r:1275},{t:255,a:555,r:720},{t:191,a:513,r:207},{t:128,a:158,r:49},{t:77,a:17,r:32},{t:77,a:7,r:25},{t:64,a:null,r:25},{t:51,a:null,r:25},{t:26,a:null,r:25},{t:23,a:null,r:25},{t:0,a:null,r:25},{t:0,a:null,r:25}]},
+];
+
+/* ── 헬퍼 ── */
+function fmt(v){return v===null||v===undefined?'—':(+v).toLocaleString('ko-KR',{maximumFractionDigits:0})}
+function pilC(r){if(r===null)return 'p0';if(r>=90)return 'ph';if(r>=50)return 'pm';if(r>0)return 'pl';return 'p0'}
+function barC(r){if(!r)return '#ccc';if(r>=90)return '#16a34a';if(r>=50)return '#d97706';return '#e53e3e'}
+
+/* 월 셀: 목표/실적 2줄 표시 */
+function mcell(m, isUnsp){
+  if(!m) return '<td></td>';
+  const t = m.t??0, a = m.a;
+  if(isUnsp){
+    if(a===null) return `<td style="text-align:right"><span style="color:#d0d5e0">${t>0?fmt(t):'—'}</span></td>`;
+    const hit = a>=t&&t>0;
+    return `<td style="text-align:right">
+      <div style="font-size:10px;color:#b0b9ce">${t>0?fmt(t):'—'}</div>
+      <div style="font-weight:${hit?700:400};color:${hit?'#16a34a':a>0?'#d97706':'#b0b9ce'}">${fmt(a)}</div>
+    </td>`;
+  }
+  if(a===null) return `<td style="text-align:right"><span style="color:#d0d5e0">${t>0?fmt(t):'—'}</span></td>`;
+  const hit=a>=t&&t>0;
+  return `<td style="text-align:right">
+    <div style="font-size:10px;color:#b0b9ce">${t>0?fmt(t):'—'}</div>
+    <div style="font-weight:${hit?700:400};color:${hit?'#16a34a':a>0?'#002941':'#b0b9ce'}">${fmt(a)}</div>
+  </td>`;
+}
+
+/* ── 누적 꺾은선 차트 ── */
+function cumArr(data,field){
+  let s=0; return MN.map((_,i)=>{s+=data.reduce((acc,p)=>acc+(p.m[i][field]??0),0);return Math.round(s);});
+}
+function cumActual(data){
+  let s=0; return MN.map((_,i)=>{
+    const v=data.reduce((acc,p)=>acc+(p.m[i].a??0),0);
+    s+=v; return i<6?Math.round(s):null;
+  });
+}
+
+function makeLineChart(id, label, tArr, aArr, color){
+  return new Chart(document.getElementById(id),{
+    type:'line',
+    data:{
+      labels:MN,
+      datasets:[
+        {label:'누적목표',data:tArr,borderColor:color,borderDash:[6,4],borderWidth:1.8,
+         backgroundColor:'transparent',pointRadius:3,pointHoverRadius:6,
+         pointBackgroundColor:color+'40',tension:.35},
+        {label:'누적실적',data:aArr,borderColor:color,borderWidth:2.5,
+         backgroundColor:color+'18',fill:true,pointRadius:4,pointHoverRadius:7,
+         pointBackgroundColor:color,tension:.35}
+      ]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      interaction:{mode:'index',intersect:false},
+      plugins:{
+        legend:{display:false},
+        tooltip:{callbacks:{label:ctx=>`${ctx.dataset.label}: ${ctx.parsed.y!==null?(+ctx.parsed.y).toLocaleString()+'세대':'—'}`}}
+      },
+      scales:{
+        x:{grid:{display:false},ticks:{font:{size:10}}},
+        y:{grid:{color:'rgba(0,0,0,0.04)'},ticks:{font:{size:10},callback:v=>(+v).toLocaleString()}}
+      }
+    }
+  });
+}
+
+/* 분양 꺾은선 */
+makeLineChart('saleLineChart','분양',cumArr(SALE,'t'),cumActual(SALE),'#002941');
+
+/* 입주 꺾은선 */
+makeLineChart('moveLineChart','입주',cumArr(MOVE,'t'),cumActual(MOVE),'#0085AD');
+
+/* 미분양 – 분양/입주와 동일한 누적 꺾은선 */
+(function(){
+  let st=0,sa=0;
+  const cumT=MN.map((_,i)=>{st+=UNSP.reduce((s,p)=>s+(p.m[i]?.t??0),0);return Math.round(st);});
+  const cumA=MN.map((_,i)=>i<6?(sa+=UNSP.reduce((s,p)=>s+(p.m[i]?.a??0),0),Math.round(sa)):null);
+  makeLineChart('unspLineChart','미분양',cumT,cumA,'#d97706');
+})();
+
+/* ── 테이블 렌더 ── */
+// 분양
+(function(){
+  const tb=document.getElementById('saleTbody');
+  SALE.forEach((p,idx)=>{
+    const rate=p.cumT>0?+(p.cumA/p.cumT*100).toFixed(1):null;
+    const fut=p.m.slice(6).reduce((s,m)=>s+(m.t||0),0);
+    let h=`<tr onclick="openModal('sale',SALE[${idx}])" title="클릭하여 ${p.name} 상세 보기" style="cursor:pointer">
+      <td style="color:#9aa5be">${p.no}</td>
+      <td style="font-weight:600">${p.name}</td>
+      <td style="color:#9aa5be;text-align:center">${p.start}</td>
+      <td style="text-align:right;color:#9aa5be">${fmt(p.supply)}</td>
+      <td style="text-align:right">${fmt(p.annual)}</td>`;
+    for(let i=0;i<6;i++) h+=mcell(p.m[i],false);
+    h+=`<td style="text-align:right;color:#9aa5be">${fut>0?fmt(fut):'—'}</td>
+      <td style="text-align:right">${fmt(p.cumT)}</td>
+      <td style="text-align:right;font-weight:700;color:#002941">${fmt(p.cumA)}</td>
+      <td><span class="pill ${pilC(rate)}">${rate!==null?rate+'%':'—'}</span></td>
+      <td><div class="mbar"><div class="mfill" style="width:${Math.min(rate||0,100)}%;background:${barC(rate)}"></div></div></td>
+    </tr>`;
+    tb.innerHTML+=h;
+  });
+  // 분양 합계행
+  (function(){
+    const totSupply = SALE.reduce((s,p)=>s+(p.supply||0),0);
+    const totAnnual = SALE.reduce((s,p)=>s+(p.annual||0),0);
+    const totCumT   = SALE.reduce((s,p)=>s+(p.cumT||0),0);
+    const totCumA   = SALE.reduce((s,p)=>s+(p.cumA||0),0);
+    const totMonthT = Array(6).fill(0).map((_,i)=>SALE.reduce((s,p)=>s+(p.m[i]?.t||0),0));
+    const totMonthA = Array(6).fill(0).map((_,i)=>SALE.reduce((s,p)=>s+(p.m[i]?.a||0),0));
+    const totFut    = SALE.reduce((s,p)=>s+p.m.slice(6).reduce((ss,m)=>ss+(m.t||0),0),0);
+    const totRate   = totCumT>0?+(totCumA/totCumT*100).toFixed(1):0;
+    let h = `<tr class="total-row">
+      <td></td><td>합  계</td><td></td>
+      <td style="text-align:right">${fmt(totSupply)}</td>
+      <td style="text-align:right">${fmt(totAnnual)}</td>`;
+    for(let i=0;i<6;i++) h+=`<td style="text-align:right"><div style="font-size:10px;color:#9aa5be">${fmt(totMonthT[i])}</div><div>${fmt(totMonthA[i])}</div></td>`;
+    h+=`<td style="text-align:right">${fmt(totFut)}</td>
+      <td style="text-align:right">${fmt(totCumT)}</td>
+      <td style="text-align:right" class="tc-accent">${fmt(totCumA)}</td>
+      <td><span class="pill ${pilC(totRate)}">${totRate}%</span></td>
+      <td><div class="mbar"><div class="mfill" style="width:${Math.min(totRate,100)}%;background:${barC(totRate)}"></div></div></td>
+    </tr>`;
+    document.getElementById('saleTbody').innerHTML += h;
+  })();
+})();
+
+// 입주
+(function(){
+  const tb=document.getElementById('moveTbody');
+  MOVE.forEach((p,idx)=>{
+    const rate=p.cumT>0?+(p.cumA/p.cumT*100).toFixed(1):null;
+    const fut=p.m.slice(6).reduce((s,m)=>s+(m.t||0),0);
+    const gC=p.grade==='A'?'ga':p.grade==='B'?'gb2':'gc';
+    let h=`<tr onclick="openModal('move',MOVE[${idx}])" title="클릭하여 ${p.name} 상세 보기" style="cursor:pointer">
+      <td style="color:#9aa5be">${p.no}</td>
+      <td style="font-weight:600">${p.name}</td>
+      <td><span class="gb ${gC}">${p.grade}</span></td>
+      <td style="text-align:right;color:#9aa5be">${fmt(p.supply)}</td>
+      <td style="text-align:right">${fmt(p.annual)}</td>`;
+    for(let i=0;i<6;i++) h+=mcell(p.m[i],false);
+    h+=`<td style="text-align:right;color:#9aa5be">${fut>0?fmt(fut):'—'}</td>
+      <td style="text-align:right">${fmt(p.cumT)}</td>
+      <td style="text-align:right;font-weight:700;color:#0085AD">${fmt(p.cumA)}</td>
+      <td><span class="pill ${pilC(rate)}">${rate!==null?rate+'%':'—'}</span></td>
+      <td><div class="mbar"><div class="mfill" style="width:${Math.min(rate||0,100)}%;background:${barC(rate)}"></div></div></td>
+    </tr>`;
+    tb.innerHTML+=h;
+  });
+  // 입주 합계행
+  (function(){
+    const totSupply = MOVE.reduce((s,p)=>s+(p.supply||0),0);
+    const totAnnual = MOVE.reduce((s,p)=>s+(p.annual||0),0);
+    const totCumT   = MOVE.reduce((s,p)=>s+(p.cumT||0),0);
+    const totCumA   = MOVE.reduce((s,p)=>s+(p.cumA||0),0);
+    const totMonthT = Array(6).fill(0).map((_,i)=>MOVE.reduce((s,p)=>s+(p.m[i]?.t||0),0));
+    const totMonthA = Array(6).fill(0).map((_,i)=>MOVE.reduce((s,p)=>s+(p.m[i]?.a||0),0));
+    const totFut    = MOVE.reduce((s,p)=>s+p.m.slice(6).reduce((ss,m)=>ss+(m.t||0),0),0);
+    const totRate   = totCumT>0?+(totCumA/totCumT*100).toFixed(1):0;
+    let h = `<tr class="total-row">
+      <td></td><td>합  계</td><td></td>
+      <td style="text-align:right">${fmt(totSupply)}</td>
+      <td style="text-align:right">${fmt(totAnnual)}</td>`;
+    for(let i=0;i<6;i++) h+=`<td style="text-align:right"><div style="font-size:10px;color:#9aa5be">${fmt(totMonthT[i])}</div><div>${fmt(totMonthA[i])}</div></td>`;
+    h+=`<td style="text-align:right">${fmt(totFut)}</td>
+      <td style="text-align:right">${fmt(totCumT)}</td>
+      <td style="text-align:right" class="tc-move">${fmt(totCumA)}</td>
+      <td><span class="pill ${pilC(totRate)}">${totRate}%</span></td>
+      <td><div class="mbar"><div class="mfill" style="width:${Math.min(totRate,100)}%;background:${barC(totRate)}"></div></div></td>
+    </tr>`;
+    document.getElementById('moveTbody').innerHTML += h;
+  })();
+})();
+
+// 미분양
+(function(){
+  const tb=document.getElementById('unspTbody');
+  let lastCat='';
+  UNSP.forEach((p,idx)=>{
+    const rate=p.rate;
+    const cSlug=p.cat.replace(/\s/g,'');
+    const catCell=p.cat!==lastCat
+      ?`<td><span class="cb cb-${cSlug}">${p.cat}</span></td>`
+      :`<td></td>`;
+    lastCat=p.cat;
+    let h=`<tr onclick="openModal('unsp',UNSP[${idx}])" title="클릭하여 ${p.name} 상세 보기" style="cursor:pointer">${catCell}
+      <td style="color:#9aa5be">${p.no}</td>
+      <td style="font-weight:600">${p.name}</td>
+      <td style="text-align:right;color:#9aa5be">${fmt(p.supply)}</td>
+      <td style="text-align:right;color:#9aa5be">${fmt(p.rem25)}</td>`;
+    for(let i=0;i<6;i++) h+=mcell(p.m[i],true);
+    h+=`<td style="text-align:right">${fmt(p.annT)}</td>
+      <td style="text-align:right;font-weight:700;color:#d97706">${fmt(p.annA)}</td>
+      <td style="text-align:right" class="${p.finalRem>0?'rem-red':'rem-ok'}">${fmt(p.finalRem)}</td>
+      <td style="text-align:right"><span style="font-weight:600;color:${p.cr>=95?'#16a34a':p.cr>=80?'#0085AD':p.cr>=60?'#d97706':'#e53e3e'}">${p.cr!==undefined?p.cr+'%':'—'}</span></td>
+      <td><span class="pill ${pilC(rate)}">${rate!==null?rate+'%':'—'}</span></td>
+      <td><div class="mbar"><div class="mfill" style="width:${Math.min(rate||0,100)}%;background:${barC(rate)}"></div></div></td>
+    </tr>`;
+    tb.innerHTML+=h;
+  });
+  // 미분양 합계행
+  (function(){
+    const totSupply  = UNSP.reduce((s,p)=>s+(p.supply||0),0);
+    const totRem25   = UNSP.reduce((s,p)=>s+(p.rem25||0),0);
+    const totMonthT  = Array(6).fill(0).map((_,i)=>UNSP.reduce((s,p)=>s+(p.m[i]?.t||0),0));
+    const totMonthA  = Array(6).fill(0).map((_,i)=>UNSP.reduce((s,p)=>s+(p.m[i]?.a||0),0));
+    const totAnnT    = UNSP.reduce((s,p)=>s+(p.annT||0),0);
+    const totAnnA    = UNSP.reduce((s,p)=>s+(p.annA||0),0);
+    const totFinalRem= UNSP.reduce((s,p)=>s+(p.finalRem||0),0);
+    const totRate    = totRem25>0?+(totAnnA/totRem25*100).toFixed(1):0;
+    let h = `<tr class="total-row">
+      <td></td><td></td><td>합  계</td>
+      <td style="text-align:right">${fmt(totSupply)}</td>
+      <td style="text-align:right">${fmt(totRem25)}</td>`;
+    for(let i=0;i<6;i++) h+=`<td style="text-align:right"><div style="font-size:10px;color:#9aa5be">${fmt(totMonthT[i])}</div><div>${fmt(totMonthA[i])}</div></td>`;
+    h+=`<td style="text-align:right">${fmt(totAnnT)}</td>
+      <td style="text-align:right" class="tc-unsp">${fmt(totAnnA)}</td>
+      <td style="text-align:right;color:#e53e3e;font-weight:700">${fmt(totFinalRem)}</td>
+      <td>—</td>
+      <td><span class="pill ${pilC(totRate)}">${totRate}%</span></td>
+      <td><div class="mbar"><div class="mfill" style="width:${Math.min(totRate,100)}%;background:${barC(totRate)}"></div></div></td>
+    </tr>`;
+    document.getElementById('unspTbody').innerHTML += h;
+  })();
+})();
+
+/* ── 탭 전환 ── */
+function switchTab(type){
+  ['sale','move','unsp'].forEach(t=>{
+    document.getElementById('panel-'+t).style.display=t===type?'':'none';
+    document.getElementById('kpi-'+t).classList.toggle('active',t===type);
+  });
+  // 차트 카드 하이라이트
+  ['sale','move','unsp'].forEach(t=>{
+    document.getElementById('cc-'+t).style.outline=t===type?'2px solid var(--ac-'+t+')':'none';
+  });
+}
+document.documentElement.style.setProperty('--ac-sale','#002941');
+document.documentElement.style.setProperty('--ac-move','#0085AD');
+document.documentElement.style.setProperty('--ac-unsp','#d97706');
+
+switchTab('sale');
+</script>
+
+<!-- ── 프로젝트 팝업 모달 ── -->
+<div class="modal-bg" id="modalBg" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <div class="modal-name" id="modalName"></div>
+        <div class="modal-meta" id="modalMeta"></div>
+      </div>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-stats" id="modalStats"></div>
+      <div class="modal-chart-tabs" id="modalTabs"></div>
+      <div class="modal-chart-wrap"><canvas id="modalChart"></canvas></div>
+      <div class="modal-monthly" id="modalMonthly"></div>
+    </div>
+  </div>
+</div>
+<script>
+/* ── 프로젝트 팝업 ── */
+let modalChartInst = null;
+let currentColor = '#002941';
+
+function openModal(type, proj){
+  const colorMap = {sale:'#002941', move:'#0085AD', unsp:'#d97706'};
+  currentColor = colorMap[type];
+  // 달성률 계산 후 폭죽
+  let _rate = null;
+  if(type==='sale')      _rate = proj.cumT>0?+(proj.cumA/proj.cumT*100).toFixed(1):null;
+  else if(type==='move') _rate = proj.cumT>0?+(proj.cumA/proj.cumT*100).toFixed(1):null;
+  else if(type==='unsp') _rate = proj.rate;
+  launchConfetti(_rate);
+
+  const bg = document.getElementById('modalBg');
+  bg.classList.add('open');
+
+  // 이름
+  document.getElementById('modalName').textContent = proj.name;
+
+  // 메타 & 통계
+  let metaHTML = '', statsHTML = '';
+  if(type==='sale'){
+    const rate = proj.cumT>0?+(proj.cumA/proj.cumT*100).toFixed(1):0;
+    metaHTML = `<span>🗓 분양 개시: ${proj.start}</span><span>🏗 공급: ${fmt(proj.supply)}세대</span>`;
+    statsHTML = `
+      <div class="mstat"><div class="ml">연간목표</div><div class="mv">${fmt(proj.annual)}</div><div class="ms">세대</div></div>
+      <div class="mstat"><div class="ml">6월 누계목표</div><div class="mv">${fmt(proj.cumT)}</div><div class="ms">세대</div></div>
+      <div class="mstat"><div class="ml">6월 누계실적</div><div class="mv" style="color:${currentColor}">${fmt(proj.cumA)}</div><div class="ms">세대</div></div>
+      <div class="mstat"><div class="ml">달성률</div><div class="mv" style="color:${rate>=90?'#16a34a':rate>=50?'#d97706':'#e53e3e'}">${rate}%</div><div class="ms">6월 기준</div></div>`;
+  } else if(type==='move'){
+    const rate = proj.cumT>0?+(proj.cumA/proj.cumT*100).toFixed(1):0;
+    const gLabel = proj.grade==='A'?'A등급 (양호)':proj.grade==='B'?'B등급':'C등급 (관리)';
+    metaHTML = `<span>🏠 입주 등급: ${gLabel}</span><span>🏗 공급: ${fmt(proj.supply)}세대</span>`;
+    statsHTML = `
+      <div class="mstat"><div class="ml">연간목표</div><div class="mv">${fmt(proj.annual)}</div><div class="ms">세대</div></div>
+      <div class="mstat"><div class="ml">6월 누계목표</div><div class="mv">${fmt(proj.cumT)}</div><div class="ms">세대</div></div>
+      <div class="mstat"><div class="ml">6월 누계실적</div><div class="mv" style="color:${currentColor}">${fmt(proj.cumA)}</div><div class="ms">세대</div></div>
+      <div class="mstat"><div class="ml">달성률</div><div class="mv" style="color:${rate>=90?'#16a34a':rate>=50?'#d97706':'#e53e3e'}">${rate}%</div><div class="ms">6월 기준</div></div>`;
+  } else {
+    const rate = proj.rate!==null&&proj.rate!==undefined?proj.rate:0;
+    metaHTML = `<span>📂 구분: ${proj.cat}</span><span>🏗 공급: ${fmt(proj.supply)}세대</span><span>📌 25년말 잔여: ${fmt(proj.rem25)}세대</span>`;
+    statsHTML = `
+      <div class="mstat"><div class="ml">연간 해소목표</div><div class="mv">${fmt(proj.annT)}</div><div class="ms">세대</div></div>
+      <div class="mstat"><div class="ml">해소실적</div><div class="mv" style="color:${currentColor}">${fmt(proj.annA)}</div><div class="ms">세대</div></div>
+      <div class="mstat"><div class="ml">현재 잔여</div><div class="mv" style="color:${proj.finalRem>0?'#e53e3e':'#16a34a'}">${fmt(proj.finalRem)}</div><div class="ms">세대 (6월말)</div></div>
+      <div class="mstat"><div class="ml">현 계약률</div><div class="mv" style="color:${proj.cr>=95?'#16a34a':proj.cr>=80?'#0085AD':proj.cr>=60?'#d97706':'#e53e3e'}">${proj.cr!==undefined?proj.cr+'%':'—'}</div><div class="ms">공급대비</div></div>
+      <div class="mstat"><div class="ml">해소율</div><div class="mv" style="color:${rate>=90?'#16a34a':rate>=50?'#d97706':'#e53e3e'}">${rate}%</div><div class="ms">6월 기준</div></div>`;
+  }
+  document.getElementById('modalMeta').innerHTML = metaHTML;
+  document.getElementById('modalStats').innerHTML = statsHTML;
+
+  // 차트 탭
+  const tabsEl = document.getElementById('modalTabs');
+  tabsEl.innerHTML = `
+    <button class="mctab on" style="--mc:${currentColor};background:${currentColor}" onclick="switchModalChart('cum','${type}',window._mproj,this)">누적 추세</button>
+    <button class="mctab" style="--mc:${currentColor}" onclick="switchModalChart('monthly','${type}',window._mproj,this)">월별 실적</button>`;
+  window._mproj = proj;
+
+  buildModalChart('cum', type, proj);
+  buildModalMonthly(type, proj);
+}
+
+function switchModalChart(mode, type, proj, btn){
+  document.querySelectorAll('.mctab').forEach(b=>{b.classList.remove('on');b.style.background='';});
+  btn.classList.add('on');
+  btn.style.background = currentColor;
+  buildModalChart(mode, type, proj);
+}
+
+function buildModalChart(mode, type, proj){
+  if(modalChartInst){modalChartInst.destroy();modalChartInst=null;}
+  const color = currentColor;
+  const MN2=['1월','2월','3월','4월','5월','6월','7월','8월','9월','10월','11월','12월'];
+
+  if(mode==='monthly'){
+    // 막대: 월별 목표(연한) + 실적(진한)
+    const tData = proj.m.map(m=>m.t??0);
+    const aData = proj.m.map((m,i)=>i<6?(m.a??0):null);
+    modalChartInst = new Chart(document.getElementById('modalChart'),{
+      type:'bar',
+      data:{labels:MN2,datasets:[
+        {label:'월 목표',data:tData,backgroundColor:color+'28',borderColor:color+'88',borderWidth:1.5,borderRadius:3},
+        {label:'월 실적',data:aData,backgroundColor:color,borderColor:color,borderWidth:0,borderRadius:3}
+      ]},
+      options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+        plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.dataset.label}: ${ctx.parsed.y!==null?(+ctx.parsed.y).toLocaleString()+'세대':'—'}`}}},
+        scales:{x:{grid:{display:false},ticks:{font:{size:10}}},y:{grid:{color:'rgba(0,0,0,0.04)'},ticks:{font:{size:10},callback:v=>(+v).toLocaleString()}}}}
+    });
+  } else {
+    // 꺾은선: 누적 목표 vs 실적
+    let st=0, sa=0;
+    const cumT=MN2.map((_,i)=>{st+=(proj.m[i].t??0);return Math.round(st);});
+    const cumA=MN2.map((_,i)=>{const a=proj.m[i].a;if(i<6&&a!==null){sa+=a;return Math.round(sa);}return null;});
+    modalChartInst = new Chart(document.getElementById('modalChart'),{
+      type:'line',
+      data:{labels:MN2,datasets:[
+        {label:'누적목표',data:cumT,borderColor:color,borderDash:[6,4],borderWidth:2,backgroundColor:'transparent',pointRadius:3,pointHoverRadius:6,pointBackgroundColor:color+'60',tension:.35},
+        {label:'누적실적',data:cumA,borderColor:color,borderWidth:2.5,backgroundColor:color+'18',fill:true,pointRadius:4,pointHoverRadius:7,pointBackgroundColor:color,tension:.35}
+      ]},
+      options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+        plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.dataset.label}: ${ctx.parsed.y!==null?(+ctx.parsed.y).toLocaleString()+'세대':'—'}`}}},
+        scales:{x:{grid:{display:false},ticks:{font:{size:10}}},y:{grid:{color:'rgba(0,0,0,0.04)'},ticks:{font:{size:10},callback:v=>(+v).toLocaleString()}}}}
+    });
+  }
+}
+
+function buildModalMonthly(type, proj){
+  const isUnsp = type==='unsp';
+  let rows='', totalT=0, totalA=0;
+  proj.m.forEach((m,i)=>{
+    const t=m.t??0, a=m.a;
+    totalT+=t;
+    const aVal = a!==null?a:0;
+    if(i<6) totalA+=aVal;
+    const diff = a!==null?(a-t):null;
+    const diffCls = diff===null?'':(diff>0?'diff-pos':diff<0?'diff-neg':'diff-zero');
+    const diffStr = diff===null?'—':(diff>0?'+'+fmt(diff):fmt(diff));
+    const monthLabel = i<6?`<b>${['1월','2월','3월','4월','5월','6월'][i]}</b>`:`<span style="color:#c0c8d8">${['7월','8월','9월','10월','11월','12월'][i-6]}</span>`;
+    rows+=`<tr>
+      <td>${monthLabel}</td>
+      <td>${t>0?fmt(t):'—'}</td>
+      <td style="color:${a===null?'#ccc':a>0?'#2c3d5e':'#ccc'}">${a!==null?fmt(a):'미집계'}</td>
+      <td class="${diffCls}">${diffStr}</td>
+      ${isUnsp&&m.r!==undefined?`<td style="color:${m.r>0?'#e53e3e':'#16a34a'}">${fmt(m.r)}</td>`:''}
+    </tr>`;
+  });
+  const totalDiff = totalA - totalT;
+  const totalDiffCls = totalDiff>0?'diff-pos':totalDiff<0?'diff-neg':'diff-zero';
+  const remCol = isUnsp?`<th>잔여세대</th>`:'';
+  const remTotalCol = isUnsp?`<td>—</td>`:'';
+  document.getElementById('modalMonthly').innerHTML=`
+    <table>
+      <thead><tr><th>월</th><th class="rc">목표</th><th class="rc">실적</th><th class="rc">차이</th>${remCol}</tr></thead>
+      <tbody>${rows}
+        <tr class="total-row">
+          <td>합계</td>
+          <td>${fmt(totalT)}</td>
+          <td style="color:${currentColor}">${fmt(totalA)}</td>
+          <td class="${totalDiffCls}">${totalDiff>0?'+'+fmt(totalDiff):fmt(totalDiff)}</td>
+          ${remTotalCol}
+        </tr>
+      </tbody>
+    </table>`;
+}
+
+
+/* ── 폭죽 ── */
+function launchConfetti(rate) {
+  if (rate === null || rate < 90) return;
+  const colors = rate >= 100
+    ? ['#FFD700','#FF6B6B','#00E5FF','#69FF47','#FF69B4','#FFA500']
+    : ['#002941','#0085AD','#fbbf24','#16a34a','#60a5fa'];
+  const count = rate >= 100 ? 120 : 70;
+  const canvas = document.createElement('canvas');
+  canvas.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:9999';
+  document.body.appendChild(canvas);
+  const ctx = canvas.getContext('2d');
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+
+  const pieces = Array.from({length: count}, () => ({
+    x: canvas.width * (0.3 + Math.random() * 0.4),
+    y: canvas.height * 0.4,
+    vx: (Math.random() - 0.5) * 14,
+    vy: -(Math.random() * 12 + 6),
+    r: Math.random() * 7 + 3,
+    color: colors[Math.floor(Math.random() * colors.length)],
+    rot: Math.random() * 360,
+    rotV: (Math.random() - 0.5) * 8,
+    shape: Math.random() > 0.5 ? 'rect' : 'circle',
+    alpha: 1,
+    w: Math.random() * 10 + 4,
+    h: Math.random() * 5 + 3,
+  }));
+
+  let frame = 0;
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    pieces.forEach(p => {
+      p.vy += 0.35;
+      p.x += p.vx;
+      p.y += p.vy;
+      p.rot += p.rotV;
+      p.alpha -= 0.012;
+      if (p.alpha <= 0) return;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, p.alpha);
+      ctx.fillStyle = p.color;
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot * Math.PI / 180);
+      if (p.shape === 'rect') {
+        ctx.fillRect(-p.w/2, -p.h/2, p.w, p.h);
+      } else {
+        ctx.beginPath();
+        ctx.arc(0, 0, p.r, 0, Math.PI*2);
+        ctx.fill();
+      }
+      ctx.restore();
+    });
+    frame++;
+    if (frame < 140) requestAnimationFrame(draw);
+    else canvas.remove();
+  }
+  draw();
+
+  // 100% 달성시 이모지 파티클 추가
+  if (rate >= 100) {
+    const emojis = ['🎉','🎊','⭐','🏆','✨','🥳'];
+    emojis.forEach((e, i) => {
+      const el = document.createElement('div');
+      el.textContent = e;
+      el.style.cssText = `position:fixed;font-size:${28+Math.random()*20}px;
+        left:${20+Math.random()*60}%;top:${20+Math.random()*40}%;
+        pointer-events:none;z-index:10000;animation:emojiPop .9s ease forwards;
+        animation-delay:${i*0.1}s;opacity:0`;
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 1500);
+    });
+  }
+}
+
+function closeModal(){
+  document.getElementById('modalBg').classList.remove('open');
+  if(modalChartInst){modalChartInst.destroy();modalChartInst=null;}
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();});
+</script>
+</body>
+</html>
