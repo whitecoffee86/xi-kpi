@@ -38,8 +38,10 @@ body{font-family:'Apple SD Gothic Neo','Noto Sans KR',sans-serif;background:#eef
 .chart-card{background:#fff;border-radius:14px;padding:16px 18px;box-shadow:0 1px 4px rgba(0,0,0,.06);position:relative;min-width:0;overflow:hidden}
 .chart-card .cc-title{font-size:12px;font-weight:700;color:#4a5470;margin-bottom:4px;display:flex;align-items:center;gap:6px}
 .chart-card .cc-sub{font-size:10px;color:#b0b9ce;margin-bottom:12px}
-.chart-card .ch{position:relative;width:100%;height:160px;min-width:0}
-.chart-card .ch canvas{max-width:100%!important}
+.chart-card .ch{position:relative;width:100%;height:160px;min-width:0;overflow:hidden}
+.chart-card .ch canvas{display:block!important;max-width:100%!important;width:100%!important;box-sizing:border-box!important}
+.chart-card{min-width:0;max-width:100%;overflow:hidden;box-sizing:border-box}
+.chart-row{box-sizing:border-box;max-width:100%;overflow:hidden}
 .chart-card .legend{display:flex;gap:14px;margin-top:8px;flex-wrap:wrap}
 .chart-card .leg-item{display:flex;align-items:center;gap:5px;font-size:10px;color:#7a88aa}
 .chart-card .leg-dot{width:10px;height:3px;border-radius:2px}
@@ -442,6 +444,7 @@ function makeLineChart(id, label, tArr, aArr, color){
     },
     options:{
       responsive:true,maintainAspectRatio:false,
+      animation:{duration:600},
       interaction:{mode:'index',intersect:false},
       plugins:{
         legend:{display:false},
@@ -456,18 +459,34 @@ function makeLineChart(id, label, tArr, aArr, color){
 }
 
 /* 분양 꺾은선 */
-makeLineChart('saleLineChart','분양',cumArr(SALE,'t'),cumActual(SALE),'#002941');
+// 차트를 DOM 완전 렌더 후 초기화 (노션 임베드 등 iframe 환경 대응)
+function initAllCharts(){
+  makeLineChart('saleLineChart','분양',cumArr(SALE,'t'),cumActual(SALE),'#002941');
+  makeLineChart('moveLineChart','입주',cumArr(MOVE,'t'),cumActual(MOVE),'#0085AD');
+  (function(){
+    let st=0,sa=0;
+    const cumT=MN.map((_,i)=>{st+=UNSP.reduce((s,p)=>s+(p.m[i]?.t??0),0);return Math.round(st);});
+    const cumA=MN.map((_,i)=>i<6?(sa+=UNSP.reduce((s,p)=>s+(p.m[i]?.a??0),0),Math.round(sa)):null);
+    makeLineChart('unspLineChart','미분양',cumT,cumA,'#d97706');
+  })();
 
-/* 입주 꺾은선 */
-makeLineChart('moveLineChart','입주',cumArr(MOVE,'t'),cumActual(MOVE),'#0085AD');
+  // ResizeObserver: 컨테이너 크기 변경 시 모든 차트 resize
+  if(window.ResizeObserver){
+    const ro = new ResizeObserver(()=>{
+      Chart.instances && Object.values(Chart.instances).forEach(c=>{
+        try{ c.resize(); } catch(e){}
+      });
+    });
+    document.querySelectorAll('.chart-card .ch').forEach(el=>ro.observe(el));
+  }
+}
 
-/* 미분양 – 분양/입주와 동일한 누적 꺾은선 */
-(function(){
-  let st=0,sa=0;
-  const cumT=MN.map((_,i)=>{st+=UNSP.reduce((s,p)=>s+(p.m[i]?.t??0),0);return Math.round(st);});
-  const cumA=MN.map((_,i)=>i<6?(sa+=UNSP.reduce((s,p)=>s+(p.m[i]?.a??0),0),Math.round(sa)):null);
-  makeLineChart('unspLineChart','미분양',cumT,cumA,'#d97706');
-})();
+// iframe(노션) 환경에서도 안정적으로 동작하도록 이중 지연 실행
+if(document.readyState === 'complete'){
+  requestAnimationFrame(()=>setTimeout(initAllCharts, 50));
+} else {
+  window.addEventListener('load', ()=>requestAnimationFrame(()=>setTimeout(initAllCharts, 50)));
+}
 
 /* ── 테이블 렌더 ── */
 // 분양
